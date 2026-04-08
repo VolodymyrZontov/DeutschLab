@@ -5,12 +5,24 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional, Union
 
-from app.backend.models import ItemStats, TrainerConfig, TrainerItem
-from app.backend.parsers import VerbPrepositionDataParser, VerbPrepositionStatsParser
-from app.backend.repositories.base import TrainerReadRepository, TrainerStatsWriteRepository
+from app.backend.models import DrillState, ItemStats, TrainerConfig, TrainerItem
+from app.backend.parsers import (
+    VerbPrepositionDataParser,
+    VerbPrepositionDrillStateParser,
+    VerbPrepositionStatsParser,
+)
+from app.backend.repositories.base import (
+    TrainerDrillStateRepository,
+    TrainerReadRepository,
+    TrainerStatsWriteRepository,
+)
 
 
-class VerbPrepositionFileRepository(TrainerReadRepository, TrainerStatsWriteRepository):
+class VerbPrepositionFileRepository(
+    TrainerReadRepository,
+    TrainerStatsWriteRepository,
+    TrainerDrillStateRepository,
+):
     """File-based repository for `data/verb_preposition` files."""
 
     def __init__(
@@ -18,12 +30,15 @@ class VerbPrepositionFileRepository(TrainerReadRepository, TrainerStatsWriteRepo
         data_dir: Union[str, Path] = "data/verb_preposition",
         data_parser: Optional[VerbPrepositionDataParser] = None,
         stats_parser: Optional[VerbPrepositionStatsParser] = None,
+        drill_state_parser: Optional[VerbPrepositionDrillStateParser] = None,
     ) -> None:
         self._data_dir = Path(data_dir)
         self._data_file = self._data_dir / "data.txt"
         self._stats_file = self._data_dir / "stats.txt"
+        self._drill_state_file = self._data_dir / "drill_state.txt"
         self._data_parser = data_parser or VerbPrepositionDataParser()
         self._stats_parser = stats_parser or VerbPrepositionStatsParser()
+        self._drill_state_parser = drill_state_parser or VerbPrepositionDrillStateParser()
 
     def read_items(self) -> tuple[TrainerConfig, list[TrainerItem]]:
         raw_text = self._data_file.read_text(encoding="utf-8")
@@ -39,6 +54,17 @@ class VerbPrepositionFileRepository(TrainerReadRepository, TrainerStatsWriteRepo
         self._data_dir.mkdir(parents=True, exist_ok=True)
         content = self._serialize_stats(stats)
         self._stats_file.write_text(content, encoding="utf-8")
+
+    def read_drill_state(self) -> DrillState:
+        if not self._drill_state_file.exists():
+            return self._default_drill_state()
+        raw_text = self._drill_state_file.read_text(encoding="utf-8")
+        return self._drill_state_parser.parse(raw_text)
+
+    def save_drill_state(self, state: DrillState) -> None:
+        self._data_dir.mkdir(parents=True, exist_ok=True)
+        content = self._serialize_drill_state(state)
+        self._drill_state_file.write_text(content, encoding="utf-8")
 
     def _serialize_stats(self, stats: dict[str, ItemStats]) -> str:
         lines = ["[STATS]"]
@@ -65,3 +91,16 @@ class VerbPrepositionFileRepository(TrainerReadRepository, TrainerStatsWriteRepo
             )
 
         return "\n".join(lines) + "\n"
+
+    def _serialize_drill_state(self, state: DrillState) -> str:
+        return (
+            "[DRILL]\n"
+            f"window_size={state.window_size}\n"
+            f"current_start_id={state.current_start_id}\n"
+        )
+
+    def _default_drill_state(self) -> DrillState:
+        _, items = self.read_items()
+        if not items:
+            raise ValueError("Cannot derive default drill state from empty item list")
+        return DrillState(window_size=5, current_start_id=items[0].id)

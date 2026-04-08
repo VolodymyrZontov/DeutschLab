@@ -46,6 +46,7 @@ class TrainersConfigApiTests(unittest.TestCase):
                 self.assertEqual(payload["trainer"]["id"], "verb_preposition")
                 self.assertEqual(payload["config"]["choices"], ["an", "auf", "bei", "mit", "ueber"])
                 self.assertEqual(payload["config"]["cases"], ["Dat", "Akk"])
+                self.assertEqual(payload["config"]["modes"], ["random", "test", "drill"])
                 self.assertTrue(payload["config"]["supports_problem_mode"])
 
     def test_get_unknown_trainer_config_returns_404(self) -> None:

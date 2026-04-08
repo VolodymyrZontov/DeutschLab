@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from app.backend.models import ItemStats, TrainerConfig, TrainerItem
+from app.backend.models import DrillState, ItemStats, TrainerConfig, TrainerItem
 
 
 class TrainerReadRepository(Protocol):
@@ -21,3 +21,12 @@ class TrainerStatsWriteRepository(Protocol):
     def save_stats(self, stats: dict[str, ItemStats]) -> None:
         """Persist statistics in storage format."""
 
+
+class TrainerDrillStateRepository(Protocol):
+    """Reads and writes drill progress state."""
+
+    def read_drill_state(self) -> DrillState:
+        """Load persisted drill state or default state if file is missing."""
+
+    def save_drill_state(self, state: DrillState) -> None:
+        """Persist drill state in storage format."""

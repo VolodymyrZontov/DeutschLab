@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from app.backend.models import ItemStats, TrainerConfig, TrainerItem
+from app.backend.models import DrillState, ItemStats, TrainerConfig, TrainerItem
 from app.backend.parsers.base import TrainerDataParser, TrainerStatsParser
 from app.backend.parsers.errors import ValidationError
 
@@ -20,6 +20,7 @@ _ITEM_KEYS = {
     "example_ru",
 }
 _STATS_KEYS = {"shown", "prep_correct", "case_correct", "full_correct", "wrong", "last_seen"}
+_DRILL_KEYS = {"window_size", "current_start_id"}
 
 
 def _normalize_lines(raw_text: str) -> list[str]:
@@ -237,3 +238,38 @@ class VerbPrepositionStatsParser(TrainerStatsParser):
                 raise ValidationError(f"[STATS] line {lineno}: {exc}") from exc
 
         return result
+
+
+class VerbPrepositionDrillStateParser:
+    """Parses data/verb_preposition/drill_state.txt."""
+
+    def parse(self, raw_text: str) -> DrillState:
+        sections = _parse_sections(raw_text, allowed={"DRILL"})
+        if "DRILL" not in sections:
+            raise ValidationError("Missing required section [DRILL]")
+        lines = sections["DRILL"]
+        if not lines:
+            raise ValidationError("Section [DRILL] must not be empty")
+
+        values: dict[str, str] = {}
+        for lineno, line in enumerate(lines, start=1):
+            key, value = _parse_key_value(line, lineno)
+            if key not in _DRILL_KEYS:
+                raise ValidationError(f"[DRILL] line {lineno}: unsupported key '{key}'")
+            if key in values:
+                raise ValidationError(f"[DRILL] line {lineno}: duplicate key '{key}'")
+            values[key] = value
+
+        missing = sorted(_DRILL_KEYS - values.keys())
+        if missing:
+            raise ValidationError(f"[DRILL] missing keys: {', '.join(missing)}")
+
+        try:
+            window_size = int(values["window_size"])
+        except ValueError as exc:
+            raise ValidationError("[DRILL] window_size must be integer") from exc
+
+        try:
+            return DrillState(window_size=window_size, current_start_id=values["current_start_id"])
+        except ValueError as exc:
+            raise ValidationError(f"[DRILL] {exc}") from exc

@@ -12,6 +12,17 @@
 - `POST /api/trainers/verb_preposition/blocks`: запуск нового блока по параметрам режима.
 - `POST /api/trainers/verb_preposition/check`: проверка ответа и немедленное обновление статистики.
 
+### Drill Mode Notes
+
+- `config.modes` включает `drill`.
+- `POST /blocks` c `mode=\"drill\"` возвращает фиксированное окно из `5` вопросов и drill-meta.
+- `POST /check` с `mode=\"drill\"` требует обязательный `check_case=true`.
+- На ответах `drill` transport возвращает:
+  - `drill.window_completed`
+  - `drill.advanced_to_next_window`
+  - `drill.current_start_id`
+- Прогресс режима хранится отдельно в `data/verb_preposition/drill_state.txt`.
+
 ## Module Zones
 
 - `models/`: внутренние структуры данных и инварианты.

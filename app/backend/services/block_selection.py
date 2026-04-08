@@ -20,6 +20,8 @@ class BlockSelectionService:
         stats_by_id: Dict[str, ItemStats],
     ) -> List[TrainerItem]:
         """Return a new block according to mode flags and selection rules."""
+        if config.mode == "drill":
+            raise ValueError("Drill mode is handled by DrillService, not BlockSelectionService")
         if config.problem_mode:
             return self._build_problem_block(items=items, stats_by_id=stats_by_id, block_size=config.block_size)
         return self._build_regular_block(items=items, block_size=config.block_size)
@@ -77,4 +79,3 @@ class BlockSelectionService:
 
         # wrong descending -> negative, ratio ascending, last_seen ascending (older first)
         return (-stats.wrong, ratio, last_seen)
-

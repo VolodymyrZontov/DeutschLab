@@ -42,7 +42,7 @@ Example response `200`:
   "config": {
     "choices": ["an", "auf", "bei", "mit", "ueber"],
     "cases": ["Dat", "Akk"],
-    "modes": ["learn", "test"],
+    "modes": ["random", "test", "drill"],
     "supports_problem_mode": true,
     "version": 1
   }
@@ -66,7 +66,7 @@ Example request:
 
 ```json
 {
-  "mode": "learn",
+  "mode": "random",
   "problem_mode": false,
   "block_size": 3
 }
@@ -77,7 +77,7 @@ Example response `200`:
 ```json
 {
   "trainer_id": "verb_preposition",
-  "mode": "learn",
+  "mode": "random",
   "problem_mode": false,
   "block_size": 3,
   "total_items": 3,
@@ -92,6 +92,40 @@ Example response `200`:
 }
 ```
 
+Example request for `drill` mode:
+
+```json
+{
+  "mode": "drill"
+}
+```
+
+Example response `200` for `drill` mode:
+
+```json
+{
+  "trainer_id": "verb_preposition",
+  "mode": "drill",
+  "problem_mode": false,
+  "block_size": 5,
+  "total_items": 5,
+  "items": [
+    {
+      "id": "vp_001",
+      "base": "sich beschweren",
+      "translation": "жаловаться кому-то",
+      "preposition_options": ["bei", "an", "mit"]
+    }
+  ],
+  "drill": {
+    "window_size": 5,
+    "current_start_id": "vp_001",
+    "window_completed": false,
+    "advanced_to_next_window": false
+  }
+}
+```
+
 Validation error response `400`:
 
 ```json
@@ -100,6 +134,9 @@ Validation error response `400`:
   "details": "block_size must be integer"
 }
 ```
+
+Compatibility note:
+- API-слой временно принимает legacy-значение `mode=learn` и канонизирует его в `mode=random` в ответе.
 
 ### `POST /api/trainers/verb_preposition/check`
 
@@ -136,6 +173,61 @@ Example response `200`:
 }
 ```
 
+Example request for `drill` mode:
+
+```json
+{
+  "mode": "drill",
+  "item_id": "vp_001",
+  "preposition": "bei",
+  "case": "Dat",
+  "check_case": true
+}
+```
+
+Example response `200` for `drill` mode:
+
+```json
+{
+  "trainer_id": "verb_preposition",
+  "item_id": "vp_001",
+  "case_checked": true,
+  "preposition_correct": true,
+  "case_correct": true,
+  "full_correct": true,
+  "correct_answer": {
+    "preposition": "bei",
+    "case": "Dat"
+  },
+  "correct_phrase": "sich beschweren bei + Dat.",
+  "example_de": "Ich beschwere mich bei dem Chef.",
+  "example_ru": "Я жалуюсь шефу.",
+  "drill": {
+    "window_size": 5,
+    "current_start_id": "vp_001",
+    "window_completed": false,
+    "advanced_to_next_window": false
+  }
+}
+```
+
+On the last answer of a full and perfect drill run, API reports progression:
+
+```json
+{
+  "drill": {
+    "window_size": 5,
+    "current_start_id": "vp_006",
+    "window_completed": true,
+    "advanced_to_next_window": true
+  }
+}
+```
+
+Transport note for small datasets:
+- Если drill-окно содержит повторяющиеся `item_id` (например, при циклическом доборе до 5), прогресс считается по позициям внутри окна, а не по уникальным `item_id`.
+- Это гарантирует корректное закрытие окна и продвижение `current_start_id` даже при повторах.
+
 Example request with disabled case check:
 
 ```json
@@ -143,6 +235,15 @@ Example request with disabled case check:
   "item_id": "vp_001",
   "preposition": "bei",
   "check_case": false
+}
+```
+
+For `drill` mode, `check_case=false` is rejected:
+
+```json
+{
+  "error": "Validation error",
+  "details": "check_case=false is not allowed in drill mode"
 }
 ```
 

@@ -16,6 +16,9 @@ version=1
 id=vp_001 | phrase=sich beschweren bei + Dat. | base=sich beschweren | preposition=bei | case=Dat | translation=жаловаться кому-то | example_de=Ich beschwere mich bei dem Chef. | example_ru=Я жалуюсь шефу.
 id=vp_002 | phrase=warten auf + Akk. | base=warten | preposition=auf | case=Akk | translation=ждать кого-то | example_de=Ich warte auf den Bus. | example_ru=Я жду автобус.
 id=vp_003 | phrase=rechnen mit + Dat. | base=rechnen | preposition=mit | case=Dat | translation=рассчитывать на что-то | example_de=Wir rechnen mit dir. | example_ru=Мы рассчитываем на тебя.
+id=vp_004 | phrase=denken an + Akk. | base=denken | preposition=an | case=Akk | translation=думать о чем-то | example_de=Ich denke an dich. | example_ru=Я думаю о тебе.
+id=vp_005 | phrase=sprechen ueber + Akk. | base=sprechen | preposition=ueber | case=Akk | translation=говорить о чем-то | example_de=Wir sprechen ueber das Thema. | example_ru=Мы говорим об этой теме.
+id=vp_006 | phrase=arbeiten bei + Dat. | base=arbeiten | preposition=bei | case=Dat | translation=работать где-то | example_de=Er arbeitet bei einer Firma. | example_ru=Он работает в компании.
 """
 
 
@@ -43,15 +46,26 @@ class ApiIntegrationTests(unittest.TestCase):
                 config_payload = config.get_json()
                 self.assertIn("choices", config_payload["config"])
                 self.assertIn("modes", config_payload["config"])
+                self.assertIn("drill", config_payload["config"]["modes"])
 
                 block = client.post(
                     "/api/trainers/verb_preposition/blocks",
-                    json={"mode": "learn", "problem_mode": False, "block_size": 2},
+                    json={"mode": "random", "problem_mode": False, "block_size": 2},
                 )
                 self.assertEqual(block.status_code, 200)
                 block_payload = block.get_json()
                 self.assertEqual(block_payload["total_items"], 2)
                 first_item_id = block_payload["items"][0]["id"]
+
+                drill_block = client.post(
+                    "/api/trainers/verb_preposition/blocks",
+                    json={"mode": "drill"},
+                )
+                self.assertEqual(drill_block.status_code, 200)
+                drill_payload = drill_block.get_json()
+                self.assertEqual(drill_payload["mode"], "drill")
+                self.assertEqual(drill_payload["total_items"], 5)
+                self.assertIn("drill", drill_payload)
 
                 check = client.post(
                     "/api/trainers/verb_preposition/check",
@@ -74,7 +88,7 @@ class ApiIntegrationTests(unittest.TestCase):
             with app.test_client() as client:
                 invalid_block = client.post(
                     "/api/trainers/verb_preposition/blocks",
-                    json={"mode": "learn", "block_size": "invalid"},
+                    json={"mode": "random", "block_size": "invalid"},
                 )
                 self.assertEqual(invalid_block.status_code, 400)
                 self.assertEqual(invalid_block.get_json()["error"], "Invalid request")

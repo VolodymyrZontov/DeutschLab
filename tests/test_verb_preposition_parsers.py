@@ -3,7 +3,11 @@
 import unittest
 
 from app.backend.parsers import ValidationError
-from app.backend.parsers.verb_preposition import VerbPrepositionDataParser, VerbPrepositionStatsParser
+from app.backend.parsers.verb_preposition import (
+    VerbPrepositionDataParser,
+    VerbPrepositionDrillStateParser,
+    VerbPrepositionStatsParser,
+)
 
 
 VALID_DATA = """[OPTIONS]
@@ -19,6 +23,11 @@ id=vp_002 | phrase=warten auf + Akk. | base=warten | preposition=auf | case=Akk 
 VALID_STATS = """[STATS]
 vp_001 | shown=12 | prep_correct=10 | case_correct=9 | full_correct=8 | wrong=4 | last_seen=2026-04-07T20:15:00
 vp_002 | shown=20 | prep_correct=20 | case_correct=20 | full_correct=20 | wrong=0 | last_seen=2026-04-07T20:18:00
+"""
+
+VALID_DRILL_STATE = """[DRILL]
+window_size=5
+current_start_id=vp_001
 """
 
 
@@ -78,6 +87,24 @@ class VerbPrepositionStatsParserTests(unittest.TestCase):
 vp_001 | shown=1 | prep_correct=1 | case_correct=1 | full_correct=1 | wrong=0 | last_seen=bad_timestamp
 """
 
+        with self.assertRaises(ValidationError):
+            self.parser.parse(broken)
+
+
+class VerbPrepositionDrillStateParserTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.parser = VerbPrepositionDrillStateParser()
+
+    def test_parse_valid_drill_state(self) -> None:
+        state = self.parser.parse(VALID_DRILL_STATE)
+
+        self.assertEqual(state.window_size, 5)
+        self.assertEqual(state.current_start_id, "vp_001")
+
+    def test_parse_raises_for_missing_required_key(self) -> None:
+        broken = """[DRILL]
+window_size=5
+"""
         with self.assertRaises(ValidationError):
             self.parser.parse(broken)
 

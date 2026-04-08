@@ -24,3 +24,8 @@ _None_
 - [task_012_question_flow_and_answer_feedback.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_012_question_flow_and_answer_feedback.md)
 - [task_013_frontend_smoke_tests.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_013_frontend_smoke_tests.md)
 - [task_014_answer_options_case_toggle_and_feedback_refinement.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_014_answer_options_case_toggle_and_feedback_refinement.md)
+- [task_015_drill_state_contract_and_mode_terminology.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_015_drill_state_contract_and_mode_terminology.md)
+- [task_016_drill_domain_window_and_progression.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_016_drill_domain_window_and_progression.md)
+- [task_017_drill_api_and_transport_contract.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_017_drill_api_and_transport_contract.md)
+- [task_018_drill_frontend_flow.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_018_drill_frontend_flow.md)
+- [task_019_drill_tests_and_docs.md](/Users/zonotvv/Projects/DeutschLab/docs/workflow/tasks/task_019_drill_tests_and_docs.md)

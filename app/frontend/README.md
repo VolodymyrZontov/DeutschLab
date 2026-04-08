@@ -40,6 +40,14 @@ python3 -m http.server 5173 --directory app/frontend
 - Each question uses backend-provided `preposition_options` (3 unique options, including the correct one).
 - Global header toggle controls case-check mode for the whole user session.
 - Question flow supports `Check -> Next`, separate preposition/case feedback, and block completion state without auto-restart.
+- UI modes: `Random`, `Test`, `Drill`.
+- In `Drill` mode frontend locks launch controls and semantics:
+  - `Problem mode` is disabled;
+  - `Block size` is fixed to `5`;
+  - global `case-toggle` is locked on and cannot weaken answer checks.
+- `Drill` flow auto-restarts with either:
+  - repeat current window (`Repeat current drill block.`);
+  - transition to next window (`Moved to next drill block.`).
 - API base URL defaults to `http://127.0.0.1:8000`.
 - Override API base via `window.DEUTSCHLAB_API_BASE` before loading `app.js`.
 

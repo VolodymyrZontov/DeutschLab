@@ -21,6 +21,7 @@ const launchStatus = document.getElementById("launch-status");
 const launchError = document.getElementById("launch-error");
 const sessionPanel = document.getElementById("session-panel");
 const sessionProgress = document.getElementById("session-progress");
+const drillStatus = document.getElementById("drill-status");
 const questionCard = document.getElementById("question-card");
 const questionBase = document.getElementById("question-base");
 const questionTranslation = document.getElementById("question-translation");
@@ -46,6 +47,18 @@ const PREPOSITION_GROUPS = {
 function currentQuestion() {
   const state = store.getState();
   return state.session.items[state.session.currentIndex] || null;
+}
+
+function hasActiveSession(state) {
+  return state.session.items.length > 0 && !state.session.completed;
+}
+
+function isDrillSession(state) {
+  return state.session.mode === "drill";
+}
+
+function isDrillLaunchMode(state) {
+  return state.launchForm.mode === "drill";
 }
 
 function renderErrors() {
@@ -106,15 +119,36 @@ function renderTrainerMetaAndCheatsheet() {
 
 function renderLaunchControls() {
   const state = store.getState();
-  caseCheckToggle.checked = state.caseCheckEnabled;
-  problemModeInput.checked = state.launchForm.problemMode;
-  blockSizeInput.value = String(state.launchForm.blockSize);
-  launchButton.disabled = state.launchLoading;
-  launchStatus.hidden = !state.launchLoading;
-  launchStatus.textContent = state.launchLoading ? "Starting block..." : "";
+  const drillLaunchMode = isDrillLaunchMode(state);
+  const drillSessionMode = isDrillSession(state);
+  const activeSession = hasActiveSession(state);
+
+  if ((drillSessionMode || (!activeSession && drillLaunchMode)) && !state.caseCheckEnabled) {
+    store.setCaseCheckEnabled(true);
+  }
+  if (drillLaunchMode && state.launchForm.problemMode) {
+    store.setLaunchFormPatch({ problemMode: false });
+  }
+  if (drillLaunchMode && state.launchForm.blockSize !== 5) {
+    store.setLaunchFormPatch({ blockSize: 5 });
+  }
+
+  const refreshed = store.getState();
+  caseCheckToggle.checked = refreshed.caseCheckEnabled;
+  caseCheckToggle.disabled = drillSessionMode || (!activeSession && drillLaunchMode);
+
+  problemModeInput.checked = refreshed.launchForm.problemMode;
+  problemModeInput.disabled = drillLaunchMode;
+
+  blockSizeInput.value = String(drillLaunchMode ? 5 : refreshed.launchForm.blockSize);
+  blockSizeInput.disabled = drillLaunchMode;
+
+  launchButton.disabled = refreshed.launchLoading;
+  launchStatus.hidden = !refreshed.launchLoading;
+  launchStatus.textContent = refreshed.launchLoading ? "Starting block..." : "";
 
   launchForm.querySelectorAll("input[name='mode']").forEach((input) => {
-    input.checked = input.value === state.launchForm.mode;
+    input.checked = input.value === refreshed.launchForm.mode;
   });
 }
 
@@ -158,6 +192,9 @@ function renderOptionButtons(container, values, selectedValue, checked, feedback
 function renderQuestionCard() {
   const state = store.getState();
   const question = currentQuestion();
+  const drillMode = isDrillSession(state);
+  const caseCheckActive = state.caseCheckEnabled || drillMode;
+
   if (!question || state.session.completed) {
     questionCard.hidden = true;
     sessionComplete.hidden = !state.session.completed;
@@ -181,12 +218,13 @@ function renderQuestionCard() {
       ? { correctValue: state.session.checkResult.correct_answer.preposition }
       : null,
   );
-  caseSection.hidden = !state.caseCheckEnabled;
+
+  caseSection.hidden = !caseCheckActive;
   renderOptionButtons(
     caseOptions,
     CASE_VALUES,
     state.session.selectedCase,
-    state.caseCheckEnabled && state.session.checked,
+    caseCheckActive && state.session.checked,
     state.session.checkResult && state.session.checkResult.case_checked
       ? { correctValue: state.session.checkResult.correct_answer.case }
       : null,
@@ -218,10 +256,15 @@ function renderSession() {
   const state = store.getState();
   if (!state.session.items.length) {
     sessionPanel.hidden = true;
+    drillStatus.hidden = true;
+    drillStatus.textContent = "";
     return;
   }
 
   sessionPanel.hidden = false;
+  drillStatus.hidden = !state.session.drillStatus;
+  drillStatus.textContent = state.session.drillStatus;
+
   sessionProgress.textContent = state.session.completed
     ? `Completed ${state.session.items.length} of ${state.session.items.length}`
     : `Question ${state.session.currentIndex + 1} of ${state.session.items.length}`;
@@ -260,7 +303,14 @@ async function setActiveTrainer(trainerId) {
   try {
     const payload = await fetchTrainerConfig(trainerId);
     store.setTrainerConfig(payload);
-    const preferredMode = (payload.config.modes || []).includes("learn") ? "learn" : "test";
+    const supportedModes = payload.config.modes || [];
+    const preferredMode = supportedModes.includes("random")
+      ? "random"
+      : supportedModes.includes("test")
+        ? "test"
+        : supportedModes.includes("drill")
+          ? "drill"
+          : "random";
     store.setLaunchFormPatch({ mode: preferredMode });
   } catch (error) {
     store.setTrainerConfig(null);
@@ -285,7 +335,11 @@ async function startBlock() {
       problem_mode: state.launchForm.problemMode,
       block_size: state.launchForm.blockSize,
     });
-    store.setSession(payload.items || [], 0);
+    store.setSession(payload.items || [], 0, {
+      mode: payload.mode || state.launchForm.mode,
+      drillMeta: payload.drill || null,
+      drillStatus: state.session.drillStatus || "",
+    });
   } catch (error) {
     store.setLaunchError(`Failed to start block: ${error.message}`);
   } finally {
@@ -297,6 +351,9 @@ async function startBlock() {
 async function onQuestionAction() {
   const state = store.getState();
   const question = currentQuestion();
+  const drillMode = isDrillSession(state);
+  const caseCheckActive = state.caseCheckEnabled || drillMode;
+
   if (!question || state.session.completed) {
     return;
   }
@@ -307,7 +364,7 @@ async function onQuestionAction() {
       render();
       return;
     }
-    if (state.caseCheckEnabled && !state.session.selectedCase) {
+    if (caseCheckActive && !state.session.selectedCase) {
       store.setSessionPatch({ questionError: "Select case before checking." });
       render();
       return;
@@ -317,14 +374,16 @@ async function onQuestionAction() {
     render();
     try {
       const result = await checkAnswer(state.activeTrainerId, {
+        mode: state.session.mode,
         item_id: question.id,
         preposition: state.session.selectedPreposition,
-        case: state.caseCheckEnabled ? state.session.selectedCase : null,
-        check_case: state.caseCheckEnabled,
+        case: state.session.selectedCase,
+        check_case: drillMode ? true : state.caseCheckEnabled,
       });
       store.setSessionPatch({
         checked: true,
         checkResult: result,
+        drillMeta: result.drill || state.session.drillMeta,
         checking: false,
       });
     } catch (error) {
@@ -339,6 +398,17 @@ async function onQuestionAction() {
 
   const nextIndex = state.session.currentIndex + 1;
   if (nextIndex >= state.session.items.length) {
+    if (drillMode) {
+      const meta = state.session.checkResult ? state.session.checkResult.drill : null;
+      const message =
+        meta && meta.advanced_to_next_window
+          ? "Moved to next drill block."
+          : "Repeat current drill block.";
+      store.setSessionPatch({ drillStatus: message });
+      await startBlock();
+      return;
+    }
+
     store.setSessionPatch({
       completed: true,
       questionError: "",
@@ -354,13 +424,27 @@ async function onQuestionAction() {
 function bindLaunchFormEvents() {
   launchForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    store.setSessionPatch({ drillStatus: "" });
     await startBlock();
   });
 
   launchForm.querySelectorAll("input[name='mode']").forEach((input) => {
     input.addEventListener("change", () => {
       if (input.checked) {
-        store.setLaunchFormPatch({ mode: input.value });
+        const nextMode = input.value;
+        const patch = { mode: nextMode };
+        const state = store.getState();
+        const activeSession = hasActiveSession(state);
+        if (nextMode === "drill") {
+          patch.problemMode = false;
+          patch.blockSize = 5;
+          if (!activeSession || isDrillSession(state)) {
+            store.setCaseCheckEnabled(true);
+          }
+        }
+        store.setLaunchFormPatch(patch);
+        store.setSessionPatch({ drillStatus: "" });
+        render();
       }
     });
   });
@@ -390,6 +474,10 @@ function bindQuestionEvents() {
 
   caseCheckToggle.addEventListener("change", () => {
     const state = store.getState();
+    if (isDrillSession(state)) {
+      caseCheckToggle.checked = true;
+      return;
+    }
     store.setCaseCheckEnabled(caseCheckToggle.checked);
     if (!state.session.checked) {
       store.setSessionPatch({

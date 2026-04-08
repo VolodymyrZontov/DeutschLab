@@ -30,7 +30,7 @@ def wait_http_ready(url: str, timeout_sec: float = 15.0) -> None:
 
 
 class FrontendSmokeTests(unittest.TestCase):
-    def test_main_flow_block_to_completion(self) -> None:
+    def _start_servers(self):
         backend_process = subprocess.Popen(
             ["python3", "-m", "app.backend.main"],
             cwd=ROOT,
@@ -43,6 +43,10 @@ class FrontendSmokeTests(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
+        return backend_process, frontend_process
+
+    def test_main_flow_block_to_completion(self) -> None:
+        backend_process, frontend_process = self._start_servers()
 
         try:
             wait_http_ready(f"{BACKEND_URL}/api/trainers")
@@ -69,6 +73,9 @@ class FrontendSmokeTests(unittest.TestCase):
 
                 # Disable case check globally and verify case section is hidden.
                 page.uncheck("#case-check-toggle")
+                self.assertTrue(page.locator("#case-section").is_hidden())
+                # Switching launch mode to Drill must not alter active Random session behavior.
+                page.check("input[name='mode'][value='drill']")
                 self.assertTrue(page.locator("#case-section").is_hidden())
 
                 # Pick one preposition option and check without case.
@@ -100,6 +107,51 @@ class FrontendSmokeTests(unittest.TestCase):
                 page.wait_for_selector("#session-complete:not([hidden])")
                 self.assertTrue(page.locator("#session-complete").is_visible())
                 self.assertTrue(page.locator("#question-card").is_hidden())
+
+                browser.close()
+        finally:
+            backend_process.terminate()
+            frontend_process.terminate()
+            backend_process.wait(timeout=5)
+            frontend_process.wait(timeout=5)
+
+    def test_drill_mode_flow_restarts_block_and_locks_controls(self) -> None:
+        backend_process, frontend_process = self._start_servers()
+
+        try:
+            wait_http_ready(f"{BACKEND_URL}/api/trainers")
+            wait_http_ready(FRONTEND_URL)
+
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(headless=True)
+                page = browser.new_page()
+                page.goto(FRONTEND_URL, wait_until="networkidle")
+
+                page.check("input[name='mode'][value='drill']")
+                self.assertTrue(page.locator("#problem-mode").is_disabled())
+                self.assertTrue(page.locator("#block-size").is_disabled())
+                self.assertTrue(page.locator("#case-check-toggle").is_disabled())
+                self.assertTrue(page.locator("#case-check-toggle").is_checked())
+
+                page.click("#launch-button")
+                page.wait_for_selector("#question-card:not([hidden])")
+
+                for _ in range(5):
+                    page.locator("#preposition-options .option-btn").first.click()
+                    page.locator("#case-options .option-btn").first.click()
+                    page.click("#question-action-button")
+                    page.wait_for_function(
+                        "document.querySelector('#question-action-button').innerText.trim() === 'Next'"
+                    )
+                    page.click("#question-action-button")
+
+                page.wait_for_function(
+                    "document.querySelector('#question-action-button').innerText.trim() === 'Check'"
+                )
+                status_text = page.locator("#drill-status").inner_text().strip()
+                self.assertIn(status_text, ["Repeat current drill block.", "Moved to next drill block."])
+                self.assertTrue(page.locator("#session-complete").is_hidden())
+                self.assertTrue(page.locator("#question-card").is_visible())
 
                 browser.close()
         finally:

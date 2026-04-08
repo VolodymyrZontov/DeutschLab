@@ -16,6 +16,20 @@ version=1
 id=vp_001 | phrase=sich beschweren bei + Dat. | base=sich beschweren | preposition=bei | case=Dat | translation=жаловаться кому-то | example_de=Ich beschwere mich bei dem Chef. | example_ru=Я жалуюсь шефу.
 id=vp_002 | phrase=warten auf + Akk. | base=warten | preposition=auf | case=Akk | translation=ждать кого-то | example_de=Ich warte auf den Bus. | example_ru=Я жду автобус.
 id=vp_003 | phrase=rechnen mit + Dat. | base=rechnen | preposition=mit | case=Dat | translation=рассчитывать на что-то | example_de=Wir rechnen mit dir. | example_ru=Мы рассчитываем на тебя.
+id=vp_004 | phrase=denken an + Akk. | base=denken | preposition=an | case=Akk | translation=думать о чем-то | example_de=Ich denke an dich. | example_ru=Я думаю о тебе.
+id=vp_005 | phrase=sprechen ueber + Akk. | base=sprechen | preposition=ueber | case=Akk | translation=говорить о чем-то | example_de=Wir sprechen ueber das Thema. | example_ru=Мы говорим об этой теме.
+id=vp_006 | phrase=arbeiten bei + Dat. | base=arbeiten | preposition=bei | case=Dat | translation=работать где-то | example_de=Er arbeitet bei einer Firma. | example_ru=Он работает в компании.
+"""
+
+SMALL_DATA_FIXTURE = """[OPTIONS]
+trainer=verb_preposition
+choices=an,auf,bei,mit,ueber
+version=1
+
+[ITEMS]
+id=vp_001 | phrase=sich beschweren bei + Dat. | base=sich beschweren | preposition=bei | case=Dat | translation=жаловаться кому-то | example_de=Ich beschwere mich bei dem Chef. | example_ru=Я жалуюсь шефу.
+id=vp_002 | phrase=warten auf + Akk. | base=warten | preposition=auf | case=Akk | translation=ждать кого-то | example_de=Ich warte auf den Bus. | example_ru=Я жду автобус.
+id=vp_003 | phrase=rechnen mit + Dat. | base=rechnen | preposition=mit | case=Dat | translation=рассчитывать на что-то | example_de=Wir rechnen mit dir. | example_ru=Мы рассчитываем на тебя.
 """
 
 
@@ -29,13 +43,22 @@ class BlockAndAnswerApiTests(unittest.TestCase):
         app.testing = True
         return tmp, data_dir, app
 
+    def _create_app_with_small_data(self):
+        tmp = TemporaryDirectory()
+        data_dir = Path(tmp.name) / "data" / "verb_preposition"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "data.txt").write_text(SMALL_DATA_FIXTURE, encoding="utf-8")
+        app = create_app(data_dir=str(data_dir))
+        app.testing = True
+        return tmp, data_dir, app
+
     def test_create_block_returns_items_for_frontend(self) -> None:
         tmp, _data_dir, app = self._create_app_with_data()
         try:
             with app.test_client() as client:
                 response = client.post(
                     "/api/trainers/verb_preposition/blocks",
-                    json={"mode": "learn", "problem_mode": False, "block_size": 2},
+                    json={"mode": "random", "problem_mode": False, "block_size": 2},
                 )
                 self.assertEqual(response.status_code, 200)
                 payload = response.get_json()
@@ -58,7 +81,7 @@ class BlockAndAnswerApiTests(unittest.TestCase):
             with app.test_client() as client:
                 response = client.post(
                     "/api/trainers/verb_preposition/blocks",
-                    json={"mode": "learn", "block_size": "two"},
+                    json={"mode": "random", "block_size": "two"},
                 )
                 self.assertEqual(response.status_code, 400)
                 payload = response.get_json()
@@ -141,7 +164,7 @@ class BlockAndAnswerApiTests(unittest.TestCase):
         with app.test_client() as client:
             block_response = client.post(
                 "/api/trainers/unknown/blocks",
-                json={"mode": "learn", "block_size": 1},
+                json={"mode": "random", "block_size": 1},
             )
             check_response = client.post(
                 "/api/trainers/unknown/check",
@@ -149,6 +172,151 @@ class BlockAndAnswerApiTests(unittest.TestCase):
             )
             self.assertEqual(block_response.status_code, 404)
             self.assertEqual(check_response.status_code, 404)
+
+    def test_create_block_accepts_legacy_learn_mode_alias(self) -> None:
+        tmp, _data_dir, app = self._create_app_with_data()
+        try:
+            with app.test_client() as client:
+                response = client.post(
+                    "/api/trainers/verb_preposition/blocks",
+                    json={"mode": "learn", "problem_mode": False, "block_size": 1},
+                )
+                self.assertEqual(response.status_code, 200)
+                payload = response.get_json()
+                self.assertEqual(payload["mode"], "random")
+        finally:
+            tmp.cleanup()
+
+    def test_create_block_supports_drill_mode_with_fixed_window(self) -> None:
+        tmp, _data_dir, app = self._create_app_with_data()
+        try:
+            with app.test_client() as client:
+                response = client.post(
+                    "/api/trainers/verb_preposition/blocks",
+                    json={"mode": "drill", "problem_mode": False, "block_size": 99},
+                )
+                self.assertEqual(response.status_code, 200)
+                payload = response.get_json()
+                self.assertEqual(payload["mode"], "drill")
+                self.assertEqual(payload["block_size"], 5)
+                self.assertEqual(payload["total_items"], 5)
+                self.assertIn("drill", payload)
+                self.assertEqual(payload["drill"]["window_size"], 5)
+                self.assertEqual(payload["drill"]["current_start_id"], "vp_001")
+        finally:
+            tmp.cleanup()
+
+    def test_check_answer_rejects_disabled_case_check_in_drill_mode(self) -> None:
+        tmp, _data_dir, app = self._create_app_with_data()
+        try:
+            with app.test_client() as client:
+                response = client.post(
+                    "/api/trainers/verb_preposition/check",
+                    json={"mode": "drill", "item_id": "vp_001", "preposition": "bei", "check_case": False},
+                )
+                self.assertEqual(response.status_code, 400)
+                payload = response.get_json()
+                self.assertEqual(payload["error"], "Validation error")
+        finally:
+            tmp.cleanup()
+
+    def test_drill_check_reports_window_progress_and_advancement(self) -> None:
+        tmp, data_dir, app = self._create_app_with_data()
+        try:
+            with app.test_client() as client:
+                block_response = client.post(
+                    "/api/trainers/verb_preposition/blocks",
+                    json={"mode": "drill"},
+                )
+                self.assertEqual(block_response.status_code, 200)
+                block_payload = block_response.get_json()
+                self.assertEqual(block_payload["mode"], "drill")
+                window_ids = [item["id"] for item in block_payload["items"]]
+                self.assertEqual(len(window_ids), 5)
+
+                answers = {
+                    "vp_001": ("bei", "Dat"),
+                    "vp_002": ("auf", "Akk"),
+                    "vp_003": ("mit", "Dat"),
+                    "vp_004": ("an", "Akk"),
+                    "vp_005": ("ueber", "Akk"),
+                    "vp_006": ("bei", "Dat"),
+                }
+
+                for index, item_id in enumerate(window_ids):
+                    preposition, item_case = answers[item_id]
+                    response = client.post(
+                        "/api/trainers/verb_preposition/check",
+                        json={
+                            "mode": "drill",
+                            "item_id": item_id,
+                            "preposition": preposition,
+                            "case": item_case,
+                            "check_case": True,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    payload = response.get_json()
+                    self.assertIn("drill", payload)
+                    if index < 4:
+                        self.assertFalse(payload["drill"]["window_completed"])
+                        self.assertFalse(payload["drill"]["advanced_to_next_window"])
+                    else:
+                        self.assertTrue(payload["drill"]["window_completed"])
+                        self.assertTrue(payload["drill"]["advanced_to_next_window"])
+                        self.assertEqual(payload["drill"]["current_start_id"], "vp_006")
+
+                drill_state_content = (data_dir / "drill_state.txt").read_text(encoding="utf-8")
+                self.assertIn("current_start_id=vp_006", drill_state_content)
+        finally:
+            tmp.cleanup()
+
+    def test_drill_transport_handles_repeated_item_ids_in_window(self) -> None:
+        tmp, data_dir, app = self._create_app_with_small_data()
+        try:
+            with app.test_client() as client:
+                block_response = client.post(
+                    "/api/trainers/verb_preposition/blocks",
+                    json={"mode": "drill"},
+                )
+                self.assertEqual(block_response.status_code, 200)
+                block_payload = block_response.get_json()
+                window_ids = [item["id"] for item in block_payload["items"]]
+                self.assertEqual(window_ids, ["vp_001", "vp_002", "vp_003", "vp_001", "vp_002"])
+
+                answers = {
+                    "vp_001": ("bei", "Dat"),
+                    "vp_002": ("auf", "Akk"),
+                    "vp_003": ("mit", "Dat"),
+                }
+
+                for index, item_id in enumerate(window_ids):
+                    preposition, item_case = answers[item_id]
+                    response = client.post(
+                        "/api/trainers/verb_preposition/check",
+                        json={
+                            "mode": "drill",
+                            "item_id": item_id,
+                            "preposition": preposition,
+                            "case": item_case,
+                            "check_case": True,
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    payload = response.get_json()
+                    self.assertIn("drill", payload)
+                    if index < 4:
+                        self.assertFalse(payload["drill"]["window_completed"])
+                    else:
+                        self.assertTrue(payload["drill"]["window_completed"])
+                        self.assertTrue(payload["drill"]["advanced_to_next_window"])
+                        # start vp_001 + 5 with len=3 => vp_003
+                        self.assertEqual(payload["drill"]["current_start_id"], "vp_003")
+
+                drill_state_content = (data_dir / "drill_state.txt").read_text(encoding="utf-8")
+                self.assertIn("current_start_id=vp_003", drill_state_content)
+        finally:
+            tmp.cleanup()
 
 
 if __name__ == "__main__":

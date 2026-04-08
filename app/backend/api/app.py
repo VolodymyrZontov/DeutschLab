@@ -8,7 +8,8 @@ from flask import Flask, jsonify, request
 from app.backend.models import SessionBlockConfig
 from app.backend.parsers import ValidationError
 from app.backend.repositories import VerbPrepositionFileRepository
-from app.backend.services import AnswerCheckService, BlockSelectionService
+from app.backend.services import AnswerCheckService, BlockSelectionService, DrillService
+from app.backend.services.drill import DRILL_WINDOW_SIZE
 
 TRAINER_ID = "verb_preposition"
 
@@ -19,7 +20,9 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
     repository = VerbPrepositionFileRepository(data_dir=data_dir)
     block_selection_service = BlockSelectionService()
     answer_check_service = AnswerCheckService()
+    drill_service = DrillService()
     randomizer = random.Random()
+    active_drill_run: Dict[str, Any] = {}
 
     def _json_error(message: str, status_code: int, details: Optional[str] = None) -> Any:
         payload: Dict[str, Any] = {"error": message}
@@ -70,7 +73,7 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
             "config": {
                 "choices": list(trainer_config.choices),
                 "cases": ["Dat", "Akk"],
-                "modes": ["learn", "test"],
+                "modes": ["random", "test", "drill"],
                 "supports_problem_mode": True,
                 "version": trainer_config.version,
             },
@@ -87,10 +90,16 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
         problem_mode = bool(body.get("problem_mode", False))
         block_size = body.get("block_size")
 
-        if mode is None or block_size is None:
+        if mode is None:
+            return _json_error("Invalid request", 400, details="mode is required")
+        if mode != "drill" and block_size is None:
             return _json_error("Invalid request", 400, details="mode and block_size are required")
-        if not isinstance(block_size, int):
+        if mode != "drill" and not isinstance(block_size, int):
             return _json_error("Invalid request", 400, details="block_size must be integer")
+        if mode == "drill":
+            if problem_mode:
+                return _json_error("Validation error", 400, details="problem_mode is not supported in drill mode")
+            block_size = DRILL_WINDOW_SIZE
 
         try:
             block_config = SessionBlockConfig(mode=mode, problem_mode=problem_mode, block_size=block_size)
@@ -98,13 +107,54 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
             return _json_error("Validation error", 400, details=str(exc))
 
         trainer_config, items = repository.read_items()
+
+        if block_config.mode == "drill":
+            drill_state = repository.read_drill_state()
+            block_items = drill_service.build_window(items=items, state=drill_state)
+            active_drill_run.clear()
+            active_drill_run.update(
+                {
+                    "window_ids": [item.id for item in block_items],
+                    "results": [],
+                    "next_index": 0,
+                    "current_start_id": drill_state.current_start_id,
+                    "window_size": DRILL_WINDOW_SIZE,
+                }
+            )
+            return jsonify(
+                {
+                    "trainer_id": TRAINER_ID,
+                    "mode": block_config.mode,
+                    "problem_mode": block_config.problem_mode,
+                    "block_size": block_config.block_size,
+                    "total_items": len(block_items),
+                    "items": [
+                        {
+                            "id": item.id,
+                            "base": item.base,
+                            "translation": item.translation,
+                            "preposition_options": _build_preposition_options(
+                                correct_preposition=item.preposition,
+                                all_choices=list(trainer_config.choices),
+                            ),
+                        }
+                        for item in block_items
+                    ],
+                    "drill": {
+                        "window_size": DRILL_WINDOW_SIZE,
+                        "current_start_id": drill_state.current_start_id,
+                        "window_completed": False,
+                        "advanced_to_next_window": False,
+                    },
+                }
+            )
+
         stats = repository.read_stats()
         block_items = block_selection_service.build_block(
             config=block_config,
             items=items,
             stats_by_id=stats,
         )
-
         return jsonify(
             {
                 "trainer_id": TRAINER_ID,
@@ -136,6 +186,7 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
         item_id = body.get("item_id")
         selected_preposition = body.get("preposition")
         selected_case = body.get("case")
+        mode = body.get("mode", "random")
         check_case = body.get("check_case", True)
         if not isinstance(check_case, bool):
             return _json_error("Invalid request", 400, details="check_case must be boolean")
@@ -145,6 +196,8 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
                 400,
                 details="item_id and preposition are required",
             )
+        if mode == "drill" and not check_case:
+            return _json_error("Validation error", 400, details="check_case=false is not allowed in drill mode")
         if check_case and not selected_case:
             return _json_error("Invalid request", 400, details="case is required when check_case is true")
 
@@ -160,25 +213,87 @@ def create_app(data_dir: str = "data/verb_preposition") -> Flask:
             selected_case=selected_case,
             repository=repository,
             check_case=check_case,
+            mode=mode,
         )
 
-        return jsonify(
-            {
-                "trainer_id": TRAINER_ID,
-                "item_id": result.item_id,
-                "case_checked": result.case_checked,
-                "preposition_correct": result.preposition_correct,
-                "case_correct": result.case_correct,
-                "full_correct": result.full_correct,
-                "correct_answer": {
-                    "preposition": result.correct_preposition,
-                    "case": result.correct_case,
-                },
-                "correct_phrase": target_item.phrase,
-                "example_de": target_item.example_de,
-                "example_ru": target_item.example_ru,
+        payload: Dict[str, Any] = {
+            "trainer_id": TRAINER_ID,
+            "item_id": result.item_id,
+            "case_checked": result.case_checked,
+            "preposition_correct": result.preposition_correct,
+            "case_correct": result.case_correct,
+            "full_correct": result.full_correct,
+            "correct_answer": {
+                "preposition": result.correct_preposition,
+                "case": result.correct_case,
+            },
+            "correct_phrase": target_item.phrase,
+            "example_de": target_item.example_de,
+            "example_ru": target_item.example_ru,
+        }
+
+        if mode == "drill":
+            if not active_drill_run:
+                drill_state = repository.read_drill_state()
+                drill_items = drill_service.build_window(items=items, state=drill_state)
+                active_drill_run.update(
+                    {
+                        "window_ids": [item.id for item in drill_items],
+                        "results": [],
+                        "next_index": 0,
+                        "current_start_id": drill_state.current_start_id,
+                        "window_size": DRILL_WINDOW_SIZE,
+                    }
+                )
+
+            window_ids = list(active_drill_run.get("window_ids", []))
+            run_results = list(active_drill_run.get("results", []))
+            next_index = int(active_drill_run.get("next_index", 0))
+            if window_ids and next_index < len(window_ids):
+                expected_item_id = window_ids[next_index]
+                if item_id == expected_item_id:
+                    run_results.append(result)
+                    next_index += 1
+                else:
+                    # Unknown/outdated item_id for current window: keep progress unchanged.
+                    pass
+
+            active_drill_run["results"] = run_results
+            active_drill_run["next_index"] = next_index
+
+            window_completed = next_index == len(window_ids) == DRILL_WINDOW_SIZE
+            advanced_to_next_window = False
+
+            if window_completed:
+                before_state = repository.read_drill_state()
+                after_state = drill_service.finalize_run(
+                    items=items,
+                    results=run_results,
+                    repository=repository,
+                )
+                advanced_to_next_window = after_state.current_start_id != before_state.current_start_id
+                next_window_items = drill_service.build_window(items=items, state=after_state)
+                active_drill_run.update(
+                    {
+                        "window_ids": [item.id for item in next_window_items],
+                        "results": [],
+                        "next_index": 0,
+                        "current_start_id": after_state.current_start_id,
+                        "window_size": DRILL_WINDOW_SIZE,
+                    }
+                )
+                current_start_id = after_state.current_start_id
+            else:
+                current_start_id = active_drill_run.get("current_start_id")
+
+            payload["drill"] = {
+                "window_size": DRILL_WINDOW_SIZE,
+                "current_start_id": current_start_id,
+                "window_completed": window_completed,
+                "advanced_to_next_window": advanced_to_next_window,
             }
-        )
+
+        return jsonify(payload)
 
     @app.errorhandler(ValidationError)
     def handle_validation_error(exc: ValidationError) -> Any:

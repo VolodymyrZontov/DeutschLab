@@ -12,11 +12,17 @@ The app consists of:
 ## Features
 
 - manual block start;
-- `Learn` and `Test` modes;
+- `Random`, `Test`, and `Drill` modes;
 - separate `Problem mode` flag;
 - question flow with `Check -> Next`;
 - independent feedback for preposition and case;
-- block completion without automatic restart.
+- block completion without automatic restart for `Random`/`Test`.
+- `Drill` specifics:
+  - fixed window of `5` questions;
+  - automatic repeat of current window until full success;
+  - automatic transition to the next window after full success;
+  - `Problem mode` is disabled in `Drill`;
+  - case-check cannot be disabled in `Drill`.
 
 ## Requirements
 
@@ -104,3 +110,4 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - Frontend expects the backend API at `http://127.0.0.1:8000` by default.
 - Trainer content is stored in `data/verb_preposition/data.txt`.
 - Stats are persisted in `data/verb_preposition/stats.txt`.
+- Drill progress is persisted in `data/verb_preposition/drill_state.txt`.

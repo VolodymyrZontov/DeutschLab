@@ -82,9 +82,12 @@ class AnswerCheckService:
         selected_case: Optional[str],
         repository: StatsRepository,
         check_case: bool = True,
+        mode: str = "random",
         checked_at: Optional[datetime] = None,
     ) -> AnswerCheckResult:
         """Evaluate answer, update stats, and persist them immediately."""
+        if mode == "drill" and not check_case:
+            raise ValueError("Drill mode requires case check to be enabled")
         result = self.evaluate(
             item=item,
             selected_preposition=selected_preposition,

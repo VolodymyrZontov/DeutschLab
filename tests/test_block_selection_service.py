@@ -32,7 +32,7 @@ class BlockSelectionServiceTests(unittest.TestCase):
 
     def test_regular_mode_returns_block_without_duplicates(self) -> None:
         service = BlockSelectionService(rng=Random(11))
-        config = SessionBlockConfig(mode="learn", problem_mode=False, block_size=3)
+        config = SessionBlockConfig(mode="random", problem_mode=False, block_size=3)
 
         block = service.build_block(config=config, items=self.items, stats_by_id={})
 
@@ -49,7 +49,7 @@ class BlockSelectionServiceTests(unittest.TestCase):
 
     def test_problem_mode_applies_sorting_with_tie_breakers(self) -> None:
         service = BlockSelectionService()
-        config = SessionBlockConfig(mode="learn", problem_mode=True, block_size=4)
+        config = SessionBlockConfig(mode="random", problem_mode=True, block_size=4)
         stats = {
             "vp_001": ItemStats(
                 item_id="vp_001",
@@ -95,7 +95,7 @@ class BlockSelectionServiceTests(unittest.TestCase):
 
     def test_problem_mode_fills_missing_candidates_by_data_order(self) -> None:
         service = BlockSelectionService()
-        config = SessionBlockConfig(mode="learn", problem_mode=True, block_size=3)
+        config = SessionBlockConfig(mode="random", problem_mode=True, block_size=3)
         stats = {
             "vp_003": ItemStats(
                 item_id="vp_003",
@@ -120,6 +120,21 @@ class BlockSelectionServiceTests(unittest.TestCase):
         block = service.build_block(config=config, items=self.items, stats_by_id={})
 
         self.assertEqual([item.id for item in block], ["vp_001", "vp_002"])
+
+    def test_legacy_learn_mode_is_aliased_to_random(self) -> None:
+        config = SessionBlockConfig(mode="learn", problem_mode=False, block_size=2)
+        self.assertEqual(config.mode, "random")
+
+    def test_drill_mode_is_supported_by_session_config(self) -> None:
+        config = SessionBlockConfig(mode="drill", problem_mode=False, block_size=5)
+        self.assertEqual(config.mode, "drill")
+
+    def test_block_selection_rejects_drill_mode(self) -> None:
+        service = BlockSelectionService()
+        config = SessionBlockConfig(mode="drill", problem_mode=False, block_size=5)
+
+        with self.assertRaises(ValueError):
+            service.build_block(config=config, items=self.items, stats_by_id={})
 
 
 if __name__ == "__main__":

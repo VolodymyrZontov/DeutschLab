@@ -34,12 +34,16 @@
           <h3>Start Block</h3>
           <div class="mode-toggle">
             <label>
-              <input type="radio" name="mode" value="learn" checked>
-              Learn
+              <input type="radio" name="mode" value="random" checked>
+              Random
             </label>
             <label>
               <input type="radio" name="mode" value="test">
               Test
+            </label>
+            <label>
+              <input type="radio" name="mode" value="drill">
+              Drill
             </label>
           </div>
 
@@ -66,6 +70,7 @@
         <section id="session-panel" class="session-panel" hidden>
           <h3>Active Session</h3>
           <p id="session-progress" class="session-progress"></p>
+          <p id="drill-status" class="status" hidden></p>
           <article id="question-card" class="question-card">
             <div class="question-head">
               <h4 id="question-base">-</h4>
@@ -87,9 +92,9 @@
             <p id="question-error" class="error" hidden></p>
 
             <div id="answer-feedback" class="answer-feedback" hidden>
-              <p id="feedback-correct-phrase" class="learn-note"></p>
-              <p id="feedback-example-de" class="learn-note"></p>
-              <p id="feedback-example-ru" class="learn-note"></p>
+              <p id="feedback-correct-phrase" class="feedback-note"></p>
+              <p id="feedback-example-de" class="feedback-note"></p>
+              <p id="feedback-example-ru" class="feedback-note"></p>
             </div>
           </article>
           <p id="session-complete" class="status" hidden>Block complete. Start a new block manually.</p>

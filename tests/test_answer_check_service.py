@@ -174,6 +174,19 @@ class AnswerCheckServiceTests(unittest.TestCase):
         self.assertEqual(saved.full_correct, 1)
         self.assertEqual(saved.wrong, 1)
 
+    def test_check_and_persist_rejects_disabled_case_check_in_drill_mode(self) -> None:
+        repository = InMemoryStatsRepository()
+
+        with self.assertRaises(ValueError):
+            self.service.check_and_persist(
+                item=self.item,
+                selected_preposition="bei",
+                selected_case=None,
+                check_case=False,
+                mode="drill",
+                repository=repository,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

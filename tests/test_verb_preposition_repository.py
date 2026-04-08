@@ -75,6 +75,40 @@ class VerbPrepositionRepositoryTests(unittest.TestCase):
             self.assertEqual(loaded["vp_002"].shown, 3)
             self.assertEqual(loaded["vp_001"].full_correct, 1)
 
+    def test_read_drill_state_returns_default_when_file_missing(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data" / "verb_preposition"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "data.txt").write_text(DATA_FIXTURE, encoding="utf-8")
+
+            repo = VerbPrepositionFileRepository(data_dir=data_dir)
+            state = repo.read_drill_state()
+
+            self.assertEqual(state.window_size, 5)
+            self.assertEqual(state.current_start_id, "vp_001")
+
+    def test_save_drill_state_creates_file_and_round_trips(self) -> None:
+        with TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data" / "verb_preposition"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "data.txt").write_text(DATA_FIXTURE, encoding="utf-8")
+
+            repo = VerbPrepositionFileRepository(data_dir=data_dir)
+            default_state = repo.read_drill_state()
+            updated_state = default_state.__class__(
+                window_size=5,
+                current_start_id="vp_002",
+            )
+            repo.save_drill_state(updated_state)
+
+            drill_path = data_dir / "drill_state.txt"
+            self.assertTrue(drill_path.exists())
+            self.assertIn("[DRILL]", drill_path.read_text(encoding="utf-8"))
+
+            loaded = repo.read_drill_state()
+            self.assertEqual(loaded.window_size, 5)
+            self.assertEqual(loaded.current_start_id, "vp_002")
+
 
 if __name__ == "__main__":
     unittest.main()

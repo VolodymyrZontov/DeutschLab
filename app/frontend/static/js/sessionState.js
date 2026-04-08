@@ -3,7 +3,7 @@ const DEFAULT_STATE = {
   activeTrainerId: null,
   trainerConfig: null,
   launchForm: {
-    mode: "learn",
+    mode: "random",
     problemMode: false,
     blockSize: 5,
   },
@@ -12,6 +12,9 @@ const DEFAULT_STATE = {
     items: [],
     currentIndex: 0,
     completed: false,
+    mode: "random",
+    drillMeta: null,
+    drillStatus: "",
     selectedPreposition: "",
     selectedCase: "",
     checked: false,
@@ -71,11 +74,14 @@ export class SessionStore {
     this._state.launchError = message;
   }
 
-  setSession(items, currentIndex = 0) {
+  setSession(items, currentIndex = 0, patch = {}) {
     this._state.session = {
       items,
       currentIndex,
       completed: false,
+      mode: "random",
+      drillMeta: null,
+      drillStatus: "",
       selectedPreposition: "",
       selectedCase: "",
       checked: false,
@@ -83,6 +89,7 @@ export class SessionStore {
       questionError: "",
       checking: false,
       showTranslation: false,
+      ...patch,
     };
   }
 
