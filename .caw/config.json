@@ -1,0 +1,80 @@
+{
+  "roles": {
+    "helper": {
+      "displayName": "Helper",
+      "slashCommand": "/helper",
+      "agentId": "openai-codex",
+      "model": "gpt-5.4",
+      "availableModels": [
+        "gpt-5.3-codex",
+        "gpt-5.4",
+        "gpt-5.2-codex",
+        "gpt-5.1-codex-max"
+      ],
+      "additionalArgs": [
+        "-a",
+        "never",
+        "-s",
+        "workspace-write"
+      ],
+      "color": "#000000"
+    },
+    "executor": {
+      "displayName": "Executor",
+      "slashCommand": "/executor",
+      "agentId": "openai-codex",
+      "model": "gpt-5.3-codex",
+      "availableModels": [
+        "gpt-5.3-codex",
+        "gpt-5.4",
+        "gpt-5.2-codex",
+        "gpt-5.1-codex-max"
+      ],
+      "additionalArgs": [
+        "-a",
+        "never",
+        "-s",
+        "workspace-write"
+      ],
+      "color": "#FF9800"
+    },
+    "coordinator": {
+      "displayName": "Coordinator",
+      "slashCommand": "/coordinator",
+      "agentId": "openai-codex",
+      "model": "gpt-5.4",
+      "availableModels": [
+        "gpt-5.3-codex",
+        "gpt-5.4",
+        "gpt-5.2-codex",
+        "gpt-5.1-codex-max"
+      ],
+      "additionalArgs": [
+        "-a",
+        "never",
+        "-s",
+        "workspace-write"
+      ],
+      "color": "#2196F3"
+    },
+    "architect": {
+      "displayName": "Architect",
+      "slashCommand": "/architect",
+      "agentId": "openai-codex",
+      "model": "gpt-5.4",
+      "availableModels": [
+        "gpt-5.3-codex",
+        "gpt-5.4",
+        "gpt-5.2-codex",
+        "gpt-5.1-codex-max"
+      ],
+      "additionalArgs": [
+        "-a",
+        "never",
+        "-s",
+        "workspace-write"
+      ],
+      "color": "#4CAF50"
+    }
+  }
+}

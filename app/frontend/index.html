@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeutschLab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <p class="badge">DeutschLab</p>
+      <h1>German Trainer Workspace</h1>
+      <p class="subtitle">Single-user local learning app</p>
+    </header>
+
+    <main class="content-grid">
+      <section class="tabs-panel card">
+        <h2>Trainer Tabs</h2>
+        <div id="trainer-tabs" class="tabs"></div>
+        <p id="tabs-error" class="error" hidden></p>
+      </section>
+
+      <section class="trainer-panel card">
+        <div class="panel-head">
+          <h2 id="trainer-title">Loading...</h2>
+          <span id="trainer-version" class="pill" hidden></span>
+        </div>
+
+        <form id="block-launch-form" class="launch-form" autocomplete="off">
+          <h3>Start Block</h3>
+          <div class="mode-toggle">
+            <label>
+              <input type="radio" name="mode" value="learn" checked>
+              Learn
+            </label>
+            <label>
+              <input type="radio" name="mode" value="test">
+              Test
+            </label>
+          </div>
+
+          <label class="problem-flag">
+            <input type="checkbox" id="problem-mode">
+            Problem mode
+          </label>
+
+          <label class="global-toggle">
+            <input id="case-check-toggle" type="checkbox">
+            Check case (`Dat/Akk`)
+          </label>
+
+          <label class="size-field" for="block-size">
+            Block size
+            <input id="block-size" type="number" min="1" max="50" value="5">
+          </label>
+
+          <button id="launch-button" type="submit">Start New Block</button>
+          <p id="launch-status" class="status" hidden></p>
+          <p id="launch-error" class="error" hidden></p>
+        </form>
+
+        <section id="session-panel" class="session-panel" hidden>
+          <h3>Active Session</h3>
+          <p id="session-progress" class="session-progress"></p>
+          <article id="question-card" class="question-card">
+            <div class="question-head">
+              <h4 id="question-base">-</h4>
+              <button id="translation-toggle" type="button" class="ghost-btn">Show Translation</button>
+              <p id="question-translation" hidden>-</p>
+            </div>
+
+            <div class="answer-section">
+              <h5>Choose preposition</h5>
+              <div id="preposition-options" class="option-grid"></div>
+            </div>
+
+            <div id="case-section" class="answer-section">
+              <h5>Choose case</h5>
+              <div id="case-options" class="option-grid two-col"></div>
+            </div>
+
+            <button id="question-action-button" type="button" class="primary-btn">Check</button>
+            <p id="question-error" class="error" hidden></p>
+
+            <div id="answer-feedback" class="answer-feedback" hidden>
+              <p id="feedback-correct-phrase" class="learn-note"></p>
+              <p id="feedback-example-de" class="learn-note"></p>
+              <p id="feedback-example-ru" class="learn-note"></p>
+            </div>
+          </article>
+          <p id="session-complete" class="status" hidden>Block complete. Start a new block manually.</p>
+        </section>
+
+        <p id="config-error" class="error" hidden></p>
+
+        <section id="preposition-cheatsheet" class="cheatsheet card-lite" hidden>
+          <h3>Prepositionen (Spickzettel)</h3>
+          <div class="cheatsheet-grid">
+            <article>
+              <h4>Akkusativ</h4>
+              <ul id="prep-akk-list"></ul>
+            </article>
+            <article>
+              <h4>Dativ</h4>
+              <ul id="prep-dat-list"></ul>
+            </article>
+            <article>
+              <h4>Akkusativ + Dativ (Wechselpräpositionen)</h4>
+              <ul id="prep-akkdat-list"></ul>
+            </article>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./static/js/app.js"></script>
+</body>
+</html>
